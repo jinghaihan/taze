@@ -102,6 +102,26 @@ it('scrolls to the second dependency when only one row fits', () => {
   expect(write).toHaveBeenCalledWith(`${second}\u001B[K\n`)
 })
 
+it('hides fixed header lines when wrapped headers leave no room for the list', () => {
+  const write = vi.fn(() => true)
+  vi.spyOn(process, 'stdout', 'get').mockReturnValue(Object.create(process.stdout, {
+    isTTY: { value: true },
+    rows: { value: 4 },
+    columns: { value: 10 },
+    write: { value: write },
+  }))
+
+  const renderer = createSliceRender()
+  const first = `❯ ${FIG_CHECK} first`
+  renderer.push(
+    { content: 'h'.repeat(30), fixed: true },
+    { content: first },
+  )
+  renderer.render(0)
+
+  expect(write).toHaveBeenCalledWith(`${first}\u001B[K\n`)
+})
+
 describe(sliceRenderLines, () => {
   it('keeps the focused line visible when slicing long lists', () => {
     const lines = Array.from({ length: 12 }, (_, index) => ({ content: `version-${index}` }))
@@ -123,5 +143,14 @@ describe(sliceRenderLines, () => {
     expect(sliceRenderLines(lines, 4, 4, 10).map(line => line.content)).toEqual(['b'.repeat(15), '❯ focus', 'next'])
     expect(sliceRenderLines(lines, 2, 2, 10)).toEqual([lines[2]])
     expect(sliceRenderLines(lines, 0, 4, 10)).toEqual(lines.slice(0, 2))
+  })
+
+  it('clamps out-of-bounds focus index and handles non-positive width', () => {
+    const lines = ['a', 'b', 'c', 'd'].map(content => ({ content }))
+
+    expect(sliceRenderLines(lines, 10, 2, 80)).toEqual(lines.slice(2, 4))
+    expect(sliceRenderLines(lines, -1, 2, 80)).toEqual(lines.slice(0, 2))
+    expect(sliceRenderLines(lines, 1, 3, 0)).toEqual(lines.slice(0, 3))
+    expect(sliceRenderLines(lines, 1, 3, Number.NaN)).toEqual(lines.slice(0, 3))
   })
 })

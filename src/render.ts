@@ -176,7 +176,11 @@ export interface SliceRenderLine {
 }
 
 function getVisualLineCount(content: string, width: number) {
-  return content.split('\n').reduce((rows, line) => rows + Math.max(1, Math.ceil(visualLength(line) / width)), 0)
+  const lines = content.split('\n')
+  if (!(width > 0))
+    return lines.length
+
+  return lines.reduce((rows, line) => rows + Math.max(1, Math.ceil(visualLength(line) / width)), 0)
 }
 
 export function sliceRenderLines(
@@ -189,12 +193,9 @@ export function sliceRenderLines(
     return []
 
   const heights = lines.map(line => getVisualLineCount(line.content, availableWidth))
-  let start = focusedLineIndex
+  let start = Math.min(Math.max(focusedLineIndex, 0), lines.length - 1)
   let end = start + 1
   let remaining = remainHeight - heights[start]
-
-  if (remaining < 0)
-    return [lines[start]]
 
   let above = Math.floor(remaining / 2)
   while (start > 0 && heights[start - 1] <= above) {
